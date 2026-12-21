@@ -9,6 +9,8 @@
 // 各RSSは Access-Control-Allow-Origin が無く、ブラウザから直接fetchできない
 // （train.jsonと同じ理由・同じ仕組みで回避する）。このスクリプトをGitHub Actionsから
 // 定期実行し、data ブランチへJSONを書き出す。
+import { pathToFileURL } from 'node:url';
+
 const SOCCER_RSS_FEEDS = [
   'https://news.yahoo.co.jp/rss/media/soccermzw/all.xml',
   'https://news.yahoo.co.jp/rss/media/gekisaka/all.xml',
@@ -30,21 +32,53 @@ const MOTORSPORTS_YELLOW_KEYWORDS = [
 ];
 const MAX_ITEMS = 10;
 const TIMEOUT_MS = 15_000;
+const RETRY_DELAYS_MS = [1000, 2000];
 const UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 ' +
   '(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
 
-async function getText(url) {
-  const res = await fetch(url, {
-    signal: AbortSignal.timeout(TIMEOUT_MS),
-    headers: {
-      'User-Agent': UA,
-      Accept: 'application/xml,text/xml;q=0.9,*/*;q=0.8',
-      'Accept-Language': 'ja,en-US;q=0.9,en;q=0.8',
-    },
-  });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res.text();
+// 一過性の揺らぎ（タイムアウト・5xx・ネットワークエラー）だけを再試行する。
+// 4xxは再試行しても直らないので、すぐ失敗にする。
+class HttpError extends Error {
+  constructor(status) {
+    super(`HTTP ${status}`);
+    this.name = 'HttpError';
+    this.status = status;
+  }
+}
+
+function isRetryable(err) {
+  if (err instanceof HttpError) return err.status >= 500;
+  // fetchの失敗（TimeoutError・AbortError・TypeError: fetch failed）は一過性とみなす。
+  return true;
+}
+
+const defaultSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// 合計3回まで試す。待ち時間は1回目の失敗後に1秒、2回目の失敗後に2秒だ。
+// テストから差し替えられるよう、fetchと待ち処理は引数で渡せる。
+export async function getText(
+  url,
+  { fetchImpl = fetch, sleep = defaultSleep, delaysMs = RETRY_DELAYS_MS } = {}
+) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const res = await fetchImpl(url, {
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+        headers: {
+          'User-Agent': UA,
+          Accept: 'application/xml,text/xml;q=0.9,*/*;q=0.8',
+          'Accept-Language': 'ja,en-US;q=0.9,en;q=0.8',
+        },
+      });
+      if (!res.ok) throw new HttpError(res.status);
+      return await res.text();
+    } catch (err) {
+      if (attempt >= delaysMs.length || !isRetryable(err)) throw err;
+      console.error(`${url} の取得に失敗（${err.name}: ${err.message}）。${delaysMs[attempt]}ms後に再試行する`);
+      await sleep(delaysMs[attempt]);
+    }
+  }
 }
 
 function decodeEntities(text) {
@@ -144,7 +178,10 @@ async function main() {
   process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+// テストからimportしたときは実行しない。
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}
