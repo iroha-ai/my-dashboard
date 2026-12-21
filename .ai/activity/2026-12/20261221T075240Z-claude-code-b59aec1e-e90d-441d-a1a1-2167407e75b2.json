@@ -1,0 +1,32 @@
+{
+  "schema_version": "1.0",
+  "activity_id": "b59aec1e-e90d-441d-a1a1-2167407e75b2",
+  "started_at": "2026-12-19T02:40:00Z",
+  "finished_at": "2026-12-21T07:52:40Z",
+  "actor": "Hide",
+  "runner": "claude-code",
+  "models_used": ["claude-sonnet-5-5", "claude-opus-5-5"],
+  "instruction_origin": "web-chat",
+  "repository": "iroha-ai/my-dashboard",
+  "branch": "claude/funny-mccarthy-te609l",
+  "base_sha": "2d63d23fbc81bb99d7e1a0256b466c5cce11a897",
+  "result_sha": "22db00bea632041974ecf93331fd5282da6129bc",
+  "task_summary": "Yahoo見出し更新ワークフローの失敗（RSS 1本のタイムアウト、12/19と12/20に各1回）を調べ、取得処理にタイムアウト・ネットワークエラー・5xxだけを対象とする最大3回の再試行とテストを足した",
+  "files_changed": [
+    "scripts/fetch-yahoo-sports-news.mjs",
+    "scripts/test-yahoo-sports-news.mjs"
+  ],
+  "checks": [
+    {
+      "name": "node scripts/test-yahoo-sports-news.mjs",
+      "status": "passed",
+      "details": "既存テストと再試行テスト4件が通過。実RSSとActions上での実行は未確認"
+    }
+  ],
+  "external_side_effects": ["branch claude/funny-mccarthy-te609l を push"],
+  "status": "partial",
+  "handoff_required": true,
+  "related_pr": null,
+  "related_activity_ids": [],
+  "unresolved": ["main への取り込み（PR作成とマージ）が未実施", "GitHub Actions 上での動作が未確認"]
+}
