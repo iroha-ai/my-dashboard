@@ -1,0 +1,12 @@
+{
+  "updatedAt": "2027-01-02T13:33:32.362Z",
+  "items": [
+    {
+      "id": "ginza",
+      "label": "銀座線",
+      "ok": true,
+      "isNormal": true,
+      "status": "平常運転"
+    }
+  ]
+}
